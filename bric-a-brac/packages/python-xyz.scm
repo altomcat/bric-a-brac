@@ -58,7 +58,34 @@
   #:export (python-aespython)
   #:export (python-libemu)
   #:export (python-refinery)
-  #:export (python-pure-magic-rs))
+  #:export (python-pure-magic-rs)
+  #:export (python-win2xcur))
+
+(define-public python-win2xcur
+  (package
+    (name "python-win2xcur")
+    (version "0.2.1")
+    (source
+     (origin
+       (method git-fetch)
+       (uri (git-reference
+             (url "https://github.com/quantum5/win2xcur")
+             (commit (string-append "v" version))))
+       (file-name (git-file-name name version))
+       (sha256
+        (base32 "0vq2jcdcwwrg0mckc759v7ij7a0fnvaz61fa64xhch6vp0nz7gff"))))
+    (build-system pyproject-build-system)
+    (arguments
+     (list #:tests? #f)) ;; disable testing
+    (propagated-inputs (list python-numpy python-wand))
+    (native-inputs (list python-setuptools))
+    (home-page "https://github.com/quantum5/win2xcur")
+    (synopsis
+     "win2xcur is a tool to convert Windows .cur and .ani cursors to Xcursor format, and vice versa.")
+    (description
+     "win2xcur is a tool to convert Windows .cur and .ani cursors to Xcursor format,
+and vice versa.")
+    (license #f)))
 
 (define python-libemu
   (let ((commit "3e3f2022b38840d71061f194e5917e1ba831241e"))
@@ -339,3 +366,4 @@ virtualization library.")
 ;; python-libemu
 ;; python-refinery
 ;; python-pure-magic-rs
+;; python-win2xcur
