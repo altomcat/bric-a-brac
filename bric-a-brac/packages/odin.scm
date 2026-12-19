@@ -50,24 +50,14 @@
   #:use-module (bric-a-brac packages game-development)
   #:use-module (bric-a-brac packages gl)
   #:export (odin)
-  #:export (odin-dev-2026-08)
-  #:export (odin-dev-2026-09)
-  #:export (odin-dev-2026-10)
   #:export (ols)
-  #:export (ols-dev-2026-08)
-  #:export (ols-dev-2026-10))
+  )
 
-;; Notes for myself:
-;;
-;; When building with Odin, one can append the flag -extra-linker-flags:"-Wl,-rpath,/path/one:/path/two
-;; to the build command in order to avoid the later use of patchelf
-;; It will link the executable with the needed libraries.
 
 (define odin
   (package
       (name "odin")
-      (version "dev-2026-09")
-      ;; works preferrably on a local directory, otherwise from the git repository
+      (version "dev-2026-12")
       (source
        (origin
         (method git-fetch)
@@ -77,7 +67,7 @@
         (file-name (git-file-name name version))
         (sha256
          (base32
-          "0xn1711afjl3haczpqh8n0s508xgi0c2r7d3ywirsznh6slhz4a1"))
+          "1sqh1i1rwjnivwgcyb1kb1zn6v31cd4kb33c0bgc0zvxs7swxbg2"))
         (modules '((guix build utils)))
         (snippet
          '(begin
@@ -219,9 +209,10 @@
              raylib-for-odin
              raylib-for-odin+static
              lua-5.4
+             luajit
              lz4))
       (inputs
-       (list clang-toolchain-18
+       (list clang-toolchain
              wayland
              libxkbcommon
              glfw-3.4
@@ -238,89 +229,59 @@ runtime, strong compile-time efficiency, and seamless C interoperability.  This 
 includes the Odin compiler and standard library for building and running Odin programs.")
       (license license:expat)))
 
-(define odin-dev-2026-09
-  (package
-   (inherit odin)
-   (name "odin")
-   (version "dev-2026-09")
-   (source
-    (origin
-     (method git-fetch)
-     (uri (git-reference
-           (url "https://github.com/odin-lang/Odin.git")
-           (commit version)))
-     (file-name (git-file-name name version))
-     (sha256
-      (base32
-       "0xn1711afjl3haczpqh8n0s508xgi0c2r7d3ywirsznh6slhz4a1"))))
-   (arguments
-    (substitute-keyword-arguments
-     (package-arguments odin)
-     ((#:phases phases)
-      #~(modify-phases #$phases
-                       (replace 'build
-                                (lambda _
-                                  (substitute* "build_odin.sh"
-                                               (("CPPFLAGS=\"\\$CPPFLAGS -DODIN_VERSION_RAW=.*\"")
-                                                (format #f "CPPFLAGS=\"$CPPFLAGS -DODIN_VERSION_RAW=\\\"~s\\\"\"" #$version)))
-                                  (invoke "./build_odin.sh" "release")
-                                  #t))))))))
+(define ols
+  (let* ((commit "d2d09b5ee6f0d1adcce8790a2614aeb2aa885fb6")
+         (version "dev-2026-12")
+         (revision "0")
+         (ols-version (git-version version revision commit)))
+    (package
+     (name "ols")
+     (version version)
+     (source
+      (origin
+       (method git-fetch)
+       (uri (git-reference
+             (url "https://github.com/DanielGavin/ols")
+             (commit commit)))
+       (file-name (git-file-name name version))
+       (sha256
+        (base32
+         "00r461wxqqapk08w5g7z2nc8v9najzrp2h70vsb6zhr062kad6dh"))))
+     (build-system gnu-build-system)
+     (arguments
+      (list
+       #:tests? #f
+       #:phases
+       #~(modify-phases %standard-phases
+                        (delete 'configure)
+                        (replace 'build
+                                 (lambda* (#:key inputs #:allow-other-keys)
+                                   (substitute* "build.sh"
+                                                (("VERSION=\".*\"")
+                                                 (format #f "VERSION=~s" #$ols-version)))
+                                   (display "Building ols ...\n")
+                                   (invoke "./build.sh")
+                                   (display "Building odin formatter ...\n")
+                                   (invoke "./odinfmt.sh")))
+                        (replace 'install
+                                 (lambda* (#:key inputs outputs #:allow-other-keys)
+                                   (let ((bin (string-append #$output "/bin")))
+                                     (for-each (lambda (app)
+                                                 (install-file app bin))
+                                               '("ols" "odinfmt"))))))))
+    (native-inputs
+     (list bash-minimal
+           llvm
+           clang-toolchain
+           odin))
+    (home-page "https://github.com/DanielGavin/ols")
+    (synopsis "Language server for the Odin programming language")
+    (description
+     "OLS is a language server implementation for the @code{Odin} programming
+language. It provides completion, hover, references, semantic tokens,
+document symbols, formatting support, and other LSP features.")
+    (license license:expat))))
 
-(define odin-dev-2026-08
-  (package
-   (inherit odin)
-   (name "odin")
-   (version "dev-2026-08")
-   (source
-    (origin
-     (method git-fetch)
-     (uri (git-reference
-           (url "https://github.com/odin-lang/Odin.git")
-           (commit version)))
-     (file-name (git-file-name name version))
-     (sha256
-      (base32
-       "1mihxx5apjggqdl5002lb09lhw7pv38vzhhav2raxr953nkzn40a"))))
-   (arguments
-    (substitute-keyword-arguments
-     (package-arguments odin)
-     ((#:phases phases)
-      #~(modify-phases #$phases
-                       (replace 'build
-                                (lambda _
-                                  (substitute* "build_odin.sh"
-                                               (("CPPFLAGS=\"\\$CPPFLAGS -DODIN_VERSION_RAW=.*\"")
-                                                (format #f "CPPFLAGS=\"$CPPFLAGS -DODIN_VERSION_RAW=\\\"~s\\\"\"" #$version)))
-                                  (invoke "./build_odin.sh" "release")
-                                  #t))))))))
-
-(define odin-dev-2026-10
-  (package
-   (inherit odin)
-   (name "odin")
-   (version "dev-2026-10")
-   (source
-    (origin
-     (method git-fetch)
-     (uri (git-reference
-           (url "https://github.com/odin-lang/Odin.git")
-           (commit version)))
-     (file-name (git-file-name name version))
-     (sha256
-      (base32
-       "02f292znmyvbw0c6fihdllgp8amqv1v78k8xa739qprm62i1j5l6"))))
-   (arguments
-    (substitute-keyword-arguments
-     (package-arguments odin)
-     ((#:phases phases)
-      #~(modify-phases #$phases
-                       (replace 'build
-                                (lambda _
-                                  (substitute* "build_odin.sh"
-                                               (("CPPFLAGS=\"\\$CPPFLAGS -DODIN_VERSION_RAW=.*\"")
-                                                (format #f "CPPFLAGS=\"$CPPFLAGS -DODIN_VERSION_RAW=\\\"~s\\\"\"" #$version)))
-                                  (invoke "./build_odin.sh" "release")
-                                  #t))))))))
 
 (define box2d-avx2+static
   (package
@@ -426,135 +387,6 @@ includes the Odin compiler and standard library for building and running Odin pr
                  wayland
                  libxkbcommon))))))
 
-(define ols
-  (let* ((commit "dd0f85d31c91e9d04202cc422288d15b52206474")
-         (version "dev-2026-08")
-         (revision "0")
-         (ols-version (git-version version revision commit)))
-    (package
-     (name "ols")
-     (version version)
-     (source
-      (origin
-       (method git-fetch)
-       (uri (git-reference
-             (url "https://github.com/DanielGavin/ols")
-             (commit commit)))
-       (file-name (git-file-name name version))
-       (sha256
-        (base32
-         "10vx8x9kgjz1vhq68jx66m7hn1vxfvy7zn0ckfaddlfanjjcc0sw"))))
-     (build-system gnu-build-system)
-     (arguments
-      (list
-       #:tests? #f
-       #:phases
-       #~(modify-phases %standard-phases
-                        (delete 'configure)
-                        (replace 'build
-                                 (lambda* (#:key inputs #:allow-other-keys)
-                                   (substitute* "build.sh"
-                                                (("VERSION=\".*\"")
-                                                 (format #f "VERSION=~s" #$ols-version)))
-                                   (display "Building ols ...\n")
-                                   (invoke "./build.sh")
-                                   (display "Building odin formatter ...\n")
-                                   (invoke "./odinfmt.sh")))
-                        (replace 'install
-                                 (lambda* (#:key inputs outputs #:allow-other-keys)
-                                   (let ((bin (string-append #$output "/bin")))
-                                     (for-each (lambda (app)
-                                                 (install-file app bin))
-                                               '("ols" "odinfmt"))))))))
-    (native-inputs
-     (list bash-minimal
-           llvm-18
-           clang-toolchain-18
-           odin))
-    (home-page "https://github.com/DanielGavin/ols")
-    (synopsis "Language server for the Odin programming language")
-    (description
-     "OLS is a language server implementation for the @code{Odin} programming
-language. It provides completion, hover, references, semantic tokens,
-document symbols, formatting support, and other LSP features.")
-    (license license:expat))))
-
-(define ols-dev-2026-08
-  (let* ((commit "dd0f85d31c91e9d04202cc422288d15b52206474")
-         (version "dev-2026-08")
-         (revision "0")
-         (ols-version (git-version version revision commit)))
-    (package
-     (inherit ols)
-     (name "ols-dev-2026-08")
-     (source
-      (origin
-       (method git-fetch)
-       (uri (git-reference
-             (url "https://github.com/DanielGavin/ols")
-             (commit commit)))
-       (file-name (git-file-name name version))
-       (sha256
-        (base32
-         "10vx8x9kgjz1vhq68jx66m7hn1vxfvy7zn0ckfaddlfanjjcc0sw"))))
-     (arguments
-      (substitute-keyword-arguments
-       (package-arguments ols)
-       ((#:phases phases)
-        #~(modify-phases #$phases
-                         (replace 'build
-                                  (lambda* (#:key inputs #:allow-other-keys)
-                                    (substitute* "build.sh"
-                                                 (("VERSION=\".*\"")
-                                                  (format #f "VERSION=~s" #$ols-version)))
-                                    (display "Building ols ...\n")
-                                    (invoke "./build.sh")
-                                    (display "Building odin formatter ...\n")
-                                    (invoke "./odinfmt.sh")))))))
-     (native-inputs
-      (list bash-minimal
-            llvm-18
-            clang-toolchain-18
-            odin-dev-2026-08)))))
-
-(define ols-dev-2026-10
-  (let* ((commit "c96dea912cf8272da7bb01a68696af5dfe1269ca")
-         (version "dev-2026-10")
-         (revision "0")
-         (ols-version (git-version version revision commit)))
-    (package
-      (inherit ols)
-      (name "ols-dev-2026-10")
-      (source
-       (origin
-         (method git-fetch)
-         (uri (git-reference
-               (url "https://github.com/DanielGavin/ols")
-               (commit commit)))
-         (file-name (git-file-name name version))
-         (sha256
-          (base32
-           "007kn73zf3knmcd8b2c4ffmi8d55icscshss2ba8pqldjs1ksn5m"))))
-      (arguments
-       (substitute-keyword-arguments
-           (package-arguments ols)
-         ((#:phases phases)
-          #~(modify-phases #$phases
-              (replace 'build
-                (lambda* (#:key inputs #:allow-other-keys)
-                  (substitute* "build.sh"
-                    (("VERSION=\".*\"")
-                     (format #f "VERSION=~s" #$ols-version)))
-                  (display "Building ols ...\n")
-                  (invoke "./build.sh")
-                  (display "Building odin formatter ...\n")
-                  (invoke "./odinfmt.sh")))))))
-      (native-inputs
-       (list bash-minimal
-             llvm-18
-             clang-toolchain-18
-             odin-dev-2026-08))))) ;; failed with odin-dev-2026-10
-
 
 ;; uncomment to install with `guix package -f odin.scm'
 ;; raylib-for-odin
@@ -562,9 +394,4 @@ document symbols, formatting support, and other LSP features.")
 ;; box2d-simd+static
 ;; box2d-avx2+static
 ;; odin
-;; ols
-;; ols-dev-2026-08
-;; ols-dev-2026-10
-;; odin-dev-2026-08
-;; odin-dev-2026-09
-;; odin-dev-2026-10
+ols
