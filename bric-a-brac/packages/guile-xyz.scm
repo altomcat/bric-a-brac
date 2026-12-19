@@ -70,7 +70,8 @@
 
 (define guile-raylib
   (let ((commit "e6b2ac8a21ac83c426ece993daa90ac04a90d0c2")
-        (revision "0"))
+        (revision "0")
+        (raylib raylib-6))
     (package
       (name "guile-raylib")
       (version (git-version "0.0" revision commit))
@@ -86,7 +87,7 @@
       (native-inputs (list pkg-config glfw-3.4 wayland))
       (inputs (list guile-3.0
                     guile-lib))
-      (propagated-inputs (list raylib-6))
+      (propagated-inputs (list raylib))
       (outputs '("out" "examples"))
       (arguments
        `(#:make-flags '("GUILE_AUTO_COMPILE=0")
@@ -110,8 +111,7 @@
                      (raylib-xml (in-vicinity (assoc-ref inputs "raylib")
                                               "/share/raylib/raylib_api.xml")))
                  (copy-file raylib-xml "raylib_api.xml")
-                 (invoke "ls" "-la")
-                 ;; fix xml api
+                 ;; fix xml api but useless from raylib-6.5-dev
                  (substitute* "raylib_api.xml"
                               (("\"\\*\\.\\*\", \"FILES\\*\", \"DIRS\\*\"")
                                "&quot;*.*&quot;, &quot;FILES*&quot;, &quot;DIRS*&quot;"))
