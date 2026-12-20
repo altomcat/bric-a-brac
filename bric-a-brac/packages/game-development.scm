@@ -49,6 +49,7 @@
   #:export (box2d-3.1)
   #:export (box3d)
   #:export (raylib-6)
+  #:export (raylib-6.5-dev)
   #:export (glslviewer))
 
 
@@ -181,9 +182,55 @@ to the popular 2D physics engine Box2D, developed by the same author.")
                       (string-append #$source "/tools/rlparser/output")
                       (string-append #$output "/share/raylib"))))))))))
 
+(define raylib-6.5-dev
+  (let ((commit "7cbadefd060c5ba1a78197d129f83a60df42f741"))
+    (package
+      (inherit raylib)
+      (name "raylib")
+      (version "6.5-dev")
+      (source
+       (origin
+         (method git-fetch)
+         (uri
+          (git-reference
+           (url "https://github.com/raysan5/raylib/")
+           (commit commit)))
+         (file-name (git-file-name name version))
+         (sha256
+          (base32
+           "0pfpqiivcnl283icarkby8h83fyygfg8zm61m002c8d92g0dwy4m"))))
+      (arguments
+       (list #:tests? #f  ;no test
+             #:configure-flags
+             #~(list "-DBUILD_SHARED_LIBS=ON"
+                     "-DUSE_EXTERNAL_GLFW=ON"
+                     (string-append "-DCMAKE_C_FLAGS=-lpulse "
+                                    "-Wno-error=incompatible-pointer-types"))
+             #:phases
+             #~(modify-phases %standard-phases
+                 (add-before 'configure 'configure-miniaudio
+                   ;; Use PulseAudio as raudio backend.
+                   (lambda _
+                     (substitute* "src/raudio.c"
+                       (("^#include \"external/miniaudio\\.h\"") "
+#define MA_NO_RUNTIME_LINKING
+#define MA_ENABLE_ONLY_SPECIFIC_BACKENDS
+#define MA_ENABLE_PULSEAUDIO
+#include \"external/miniaudio.h\"
+"))))
+                 (add-after 'install 'install-api-files
+                   ;; For generating bindings.
+                   (lambda _
+                     (install-file (string-append #$source "/src/rcamera.h")
+                                   (string-append #$output "/include"))
+                     (copy-recursively
+                      (string-append #$source "/tools/rlparser/output")
+                      (string-append #$output "/share/raylib"))))))))))
 
-;; Uncommnent to install with `guix package -f raylib-6'
+
+;; Uncommnent to install with `guix package -f game-development.scm'
 ;; box2d-3.1
 ;; live-glsl
 ;; glslviewer
 ;; raylib-6
+;; raylib-6.5-dev
